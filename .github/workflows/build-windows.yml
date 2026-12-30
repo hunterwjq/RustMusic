@@ -1,0 +1,55 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: 安装前端依赖
+        run: npm ci
+
+      - name: 构建 Windows 安装包
+        # tauri.conf.json 的 beforeBuildCommand = npm run build（tsc + vite）
+        # bundle.targets 为空 → Windows 默认产出 msi 与 nsis
+        run: npm run tauri build
+
+      - name: 收集产物
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-windows | Out-Null
+          Get-ChildItem -Path src-tauri/target/release/bundle/msi -Filter *.msi -ErrorAction SilentlyContinue | Copy-Item -Destination dist-windows
+          Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter *.exe -ErrorAction SilentlyContinue | Copy-Item -Destination dist-windows
+          $exe = "src-tauri/target/release/rustmusic.exe"
+          if (Test-Path $exe) { Copy-Item -Path $exe -Destination "dist-windows/RustMusic-Windows-x64-NAS.exe" }
+          Get-ChildItem -Path dist-windows | Select-Object Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RustMusic-Windows-x64-NAS
+          path: dist-windows/*
+          if-no-files-found: error
+          retention-days: 30

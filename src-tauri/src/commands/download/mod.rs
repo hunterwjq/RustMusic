@@ -223,8 +223,8 @@ fn download_online_task(app: &AppHandle, req: OnlineSaveReq) -> Result<serde_jso
                 )
                 .into());
             }
-            let url = crate::navidrome::stream_url(&server, &username, &req.id)?;
-            // Navidrome /rest/stream 路径本身不含扩展名，下载阶段根据响应头/文件头魔数自动识别真实格式
+            let url = crate::navidrome::download_url(&server, &username, &req.id)?;
+            // /rest/download 路径本身不含扩展名，下载阶段根据响应头/文件头魔数自动识别真实格式
             (url, "auto".to_string(), None)
         }
         _ => return Err(crate::i18n::pick("未知音源类型", "Unknown audio source type").into()),

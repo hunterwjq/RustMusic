@@ -442,6 +442,20 @@ pub fn stream_url(server: &str, username: &str, id: &str) -> Result<String, Stri
     ))
 }
 
+/// 下载直链（与 stream_url 同鉴权，仅端点为 /rest/download）
+/// lxserver 在 downloadLike 命中且 subsonic.saveDownload=true 时，
+/// 会由服务端后台把音频写入 music/ 下载目录，实现「下载即写回 NAS」；
+/// 对标准 Subsonic / Navidrome 服务器则等价于普通下载，无副作用。
+pub fn download_url(server: &str, username: &str, id: &str) -> Result<String, String> {
+    let base = norm_base(server);
+    let url = format!(
+        "{base}/rest/download?{}&id={}",
+        auth_query(server, username)?,
+        enc(id)
+    );
+    Ok(url)
+}
+
 /// 进程内固定封面鉴权盐：同专辑多曲共享完全一致的 URL，确保前后端封面缓存 100% 命中
 fn cover_session_salt() -> &'static str {
     static SALT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
