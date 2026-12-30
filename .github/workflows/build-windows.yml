@@ -34,8 +34,8 @@ jobs:
 
       - name: 构建 Windows 安装包
         # tauri.conf.json 的 beforeBuildCommand = npm run build（tsc + vite）
-        # bundle.targets 为空 → Windows 默认产出 msi 与 nsis
-        run: npm run tauri build
+        # bundle.targets: [] 不会自动产安装包，需显式指定 msi,nsis
+        run: npm run tauri build -- --bundles msi,nsis
 
       - name: 收集产物
         shell: pwsh
