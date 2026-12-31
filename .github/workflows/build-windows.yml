@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-windows-${{ github.ref }}
@@ -46,6 +46,8 @@ jobs:
           $exe = "src-tauri/target/release/rustmusic.exe"
           if (Test-Path $exe) { Copy-Item -Path $exe -Destination "dist-windows/RustMusic-Windows-x64-NAS.exe" }
           Get-ChildItem -Path dist-windows | Select-Object Name, Length
+          $version = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          "RELEASE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - uses: actions/upload-artifact@v4
         with:
@@ -53,3 +55,26 @@ jobs:
           path: dist-windows/*
           if-no-files-found: error
           retention-days: 30
+
+      - name: 自动发布 GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.RELEASE_VERSION }}-nas-${{ github.run_number }}
+          name: RustMusic NAS 定制版 v${{ env.RELEASE_VERSION }} (Build ${{ github.run_number }})
+          generate_release_notes: true
+          make_latest: true
+          files: dist-windows/*
+          body: |
+            ### 家庭音乐系统 · NAS 定制版（Windows x64）
+
+            基于 `LingyunStudio/RustMusic` 定制：**Subsonic/Navidrome 下载端点改为 `/rest/download`**，配合 lxserver `subsonic.saveDownload=true`，在 Navidrome 面板搜索并下载时由服务端写回 NAS `music/` 目录（优先 FLAC，逐级降级 320k/128k）。
+
+            | 文件 | 说明 |
+            |---|---|
+            | `RustMusic_${{ env.RELEASE_VERSION }}_x64-setup.exe` | NSIS 安装程序（推荐） |
+            | `RustMusic_${{ env.RELEASE_VERSION }}_x64_en-US.msi` | MSI 安装包 |
+            | `RustMusic-Windows-x64-NAS.exe` | 免安装便携版 |
+
+            > 安装包未签名，SmartScreen 提示「未知发布者」时选「仍要运行」。
+            > 连接 NAS：`http://<NAS>:9527` + lxserver 用户账号与同步密码（非 `ADMIN_PASSWORD`）。
+            > 验收须使用 **Navidrome 面板内的「搜索服务器曲库…」**，顶部「在线音乐」全局搜索不走 Subsonic。
